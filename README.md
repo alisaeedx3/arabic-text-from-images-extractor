@@ -58,6 +58,10 @@ That's it. The first run creates a Python environment and installs everything
 (it detects whether you have an NVIDIA GPU and picks the right PyTorch build).
 Then open **http://localhost:41720**.
 
+To stop the server, press `Ctrl+C` in its window, or run `stop.bat`
+(Windows) / `./stop.sh` (Linux / macOS) — they kill whatever is listening on
+the app's port.
+
 Optional: copy `.env.example` to `.env` to change the port or point history at
 SQL Server. With no `.env` the app uses a local SQLite file — it works out of
 the box.
