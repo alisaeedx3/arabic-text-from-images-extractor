@@ -1,7 +1,6 @@
 """Base class for OCR engines + Hugging Face download progress helpers."""
 import logging
 import threading
-import time
 from pathlib import Path
 
 log = logging.getLogger("ocr.models")
@@ -17,6 +16,7 @@ class OCRModel:
     description_ar: str = ""
     tags: list[str] = []
     size_note: str = ""
+    size_note_ar: str = ""
     heavy = True  # heavy models are unloaded when another heavy model is requested
 
     def is_downloaded(self) -> bool:
@@ -47,6 +47,7 @@ class OCRModel:
             "description_ar": self.description_ar,
             "tags": self.tags,
             "size_note": self.size_note,
+            "size_note_ar": self.size_note_ar or self.size_note,
             "downloaded": self.is_downloaded(),
             "loaded": self.loaded,
         }

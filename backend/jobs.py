@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 from PIL import Image, ImageOps
 
-from . import config, db, ocr
+from . import db, ocr
 
 log = logging.getLogger("ocr.jobs")
 
@@ -69,11 +69,19 @@ class JobManager:
 
     # -- public API ---------------------------------------------------------
 
+    # Finished jobs stay in memory this long so clients can fetch final results;
+    # after that they live only in the history database.
+    KEEP_FINISHED_S = 3600
+
     def submit(self, client_id: str, model: str, effort: str, images: list[dict],
                job_id: str | None = None) -> Job:
         job = Job(id=job_id or str(uuid.uuid4()), client_id=client_id, model=model,
                   effort=effort, images=images, results=[None] * len(images))
         with self._lock:
+            cutoff = time.time() - self.KEEP_FINISHED_S
+            for jid in [jid for jid, j in self.jobs.items()
+                        if j.finished and j.finished < cutoff]:
+                del self.jobs[jid]
             self.jobs[job.id] = job
         db.insert_job(job.id, client_id, model, effort, images)
         self.queue.put(job.id)

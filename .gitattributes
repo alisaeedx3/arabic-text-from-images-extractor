@@ -1,0 +1,4 @@
+# Shell scripts must stay LF or they break on Linux/macOS;
+# batch files must stay CRLF or cmd.exe mis-parses multi-line blocks.
+*.sh text eol=lf
+*.bat text eol=crlf

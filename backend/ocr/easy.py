@@ -18,6 +18,7 @@ class EasyOCREngine(OCRModel):
     description_ar = "الخيار الأسرع للنصوص المطبوعة الواضحة. أخف لكنه أقل دقة في الصفحات الكثيفة وخط اليد."
     tags = ["printed", "fast", "arabic", "english"]
     size_note = "~120 MB download · very fast"
+    size_note_ar = "تنزيل ~120 ميجابايت · سريع جدًا"
     heavy = False  # small enough to stay resident next to a VLM
 
     efforts = {

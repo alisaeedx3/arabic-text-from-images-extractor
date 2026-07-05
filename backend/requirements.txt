@@ -3,16 +3,17 @@ fastapi>=0.115
 uvicorn[standard]>=0.30
 python-multipart>=0.0.9
 
-# Imaging (pillow-heif adds iPhone HEIC/HEIF decoding)
+# Imaging (pillow-heif adds iPhone HEIC/HEIF decoding, pypdfium2 renders PDF pages)
 pillow>=10.3
 pillow-heif>=1.0
+pypdfium2>=4.30
 python-dotenv>=1.0
 
 # Database (SQL Server via ODBC Driver 18; sqlite fallback is stdlib)
 pyodbc>=5.1
 
-# Models — torch/torchvision are installed separately with the CUDA index
-# (see setup.bat): pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+# Models — torch/torchvision are installed separately by start.bat / start.sh
+# (CUDA build when an NVIDIA GPU is present, CPU build otherwise)
 transformers>=4.51,<5
 accelerate>=1.0
 qwen-vl-utils>=0.0.8

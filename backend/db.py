@@ -212,11 +212,12 @@ def fetch_history(client_id: str, limit: int = config.HISTORY_LIMIT) -> list[dic
     return jobs
 
 
-def delete_job(client_id: str, job_id: str) -> list[str]:
-    """Delete a job owned by client_id; returns stored file names to remove from disk."""
+def delete_job(client_id: str, job_id: str) -> list[str] | None:
+    """Delete a job owned by client_id; returns stored file names to remove from disk,
+    or None when the job doesn't exist / belongs to another client (nothing deleted)."""
     owner = _query("SELECT ClientId FROM Jobs WHERE Id=?", (job_id,))
     if not owner or str(owner[0][0]) != client_id:
-        return []
+        return None
     files = [
         name for row in _query(
             "SELECT StoredName, ThumbName FROM JobImages WHERE JobId=?", (job_id,)

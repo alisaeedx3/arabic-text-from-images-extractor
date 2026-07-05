@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Light deps only — enough to import the app and exercise the API
+      # (the ML libraries are imported lazily, on first OCR job).
+      - name: Install dependencies
+        run: |
+          pip install ruff fastapi "uvicorn[standard]" python-multipart \
+            pillow pillow-heif pypdfium2 python-dotenv huggingface_hub httpx
+
+      - name: Lint (ruff)
+        run: ruff check backend
+
+      - name: API smoke test
+        run: python ci/smoke_test.py

@@ -1,11 +1,22 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0d1017">
 <meta name="mobile-web-app-capable" content="yes">
-<title>Arabic OCR Studio — استوديو استخراج النصوص</title>
+<title>استوديو النصوص العربية — Arabic OCR Studio</title>
+<script>
+/* Apply the saved language before first paint (default is Arabic / RTL). */
+(function () {
+  try {
+    if (localStorage.getItem("ocr-lang") === "en") {
+      document.documentElement.lang = "en";
+      document.documentElement.dir = "ltr";
+    }
+  } catch (e) { /* storage disabled — keep Arabic */ }
+})();
+</script>
 <link rel="stylesheet" href="styles.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128220;</text></svg>">
 </head>
@@ -14,70 +25,99 @@
   <div class="brand">
     <div class="logo">📜</div>
     <div>
-      <h1>Arabic OCR Studio</h1>
-      <p class="sub">استخراج النصوص العربية من الصور — بالذكاء الاصطناعي، محليًا</p>
+      <h1 data-i18n="app.title">استوديو النصوص العربية</h1>
+      <p class="sub" data-i18n="app.sub">استخراج النصوص من الصور بالذكاء الاصطناعي — محليًا وبخصوصية تامة</p>
     </div>
   </div>
-  <div class="badges" id="health-badges"></div>
+  <div class="header-side">
+    <button id="btn-lang" class="ghost lang-btn" type="button">English</button>
+    <div class="badges" id="health-badges"></div>
+  </div>
 </header>
 
 <main>
   <!-- ===== New job panel ===== -->
   <section class="card" id="panel-new">
-    <h2><span class="step">1</span> Images <span class="ar">الصور</span></h2>
+    <h2><span class="step">1</span> <span data-i18n="sec.images">الصور</span></h2>
     <div id="dropzone" tabindex="0">
       <div class="dz-inner">
         <div class="dz-icon">🖼️</div>
-        <p><strong>Drop images here</strong>, click to browse, or paste (Ctrl+V)</p>
-        <p class="ar">اسحب الصور هنا أو انقر للاختيار أو الصق</p>
-        <p class="hint">Any image format — JPG/JFIF · PNG · HEIC · WEBP · AVIF · BMP · TIFF · GIF — up to 10 images, 15 MB each</p>
+        <p class="dz-main" data-i18n="dz.main">اسحب الصور إلى هنا، أو انقر للاختيار، أو الصق (Ctrl+V)</p>
+        <p class="hint" id="dz-hint"></p>
       </div>
-      <input type="file" id="file-input" accept="image/*,.jfif,.heic,.heif,.avif,.jfi,.jpe" multiple hidden>
+      <input type="file" id="file-input" accept="image/*,application/pdf,.pdf,.jfif,.heic,.heif,.avif,.jfi,.jpe" multiple hidden>
+    </div>
+    <div id="previews-bar" class="previews-bar hidden">
+      <span id="previews-count"></span>
+      <button id="btn-clear-files" class="linklike" type="button" data-i18n="previews.clear">✕ مسح الكل</button>
     </div>
     <div id="previews" class="previews"></div>
 
-    <h2><span class="step">2</span> Model <span class="ar">النموذج</span></h2>
-    <div id="model-list" class="models"><p class="hint">Loading models…</p></div>
-
-    <h2><span class="step">3</span> Effort <span class="ar">الجهد</span></h2>
-    <div class="efforts" id="effort-list">
-      <label class="effort"><input type="radio" name="effort" value="fast">
-        <span><strong>Fast</strong> سريع<small>Lower resolution, quickest</small></span></label>
-      <label class="effort"><input type="radio" name="effort" value="balanced" checked>
-        <span><strong>Balanced</strong> متوازن<small>Good quality, reasonable speed</small></span></label>
-      <label class="effort"><input type="radio" name="effort" value="quality">
-        <span><strong>Quality</strong> جودة<small>Highest resolution &amp; detail</small></span></label>
+    <h2><span class="step">2</span> <span data-i18n="sec.model">النموذج</span></h2>
+    <div class="picker" id="model-picker">
+      <div class="picker-row">
+        <button type="button" id="model-btn" class="select-btn" aria-haspopup="listbox" aria-expanded="false" disabled>
+          <span class="sel-main">
+            <span class="sel-name" id="model-btn-name" data-i18n="model.loading">جارٍ تحميل النماذج…</span>
+            <span class="sel-sub" id="model-btn-sub"></span>
+          </span>
+          <span class="chev">▾</span>
+        </button>
+        <button type="button" id="model-info-btn" class="info-btn" aria-expanded="false"
+                data-i18n-title="model.info.btn" title="معلومات النموذج">ℹ</button>
+      </div>
+      <ul id="model-menu" class="select-menu hidden" role="listbox"></ul>
+      <div id="model-info" class="info-card hidden"></div>
     </div>
 
-    <button id="btn-extract" class="primary" disabled>✨ Extract text — استخراج النص</button>
+    <h2><span class="step">3</span> <span data-i18n="sec.effort">مستوى المعالجة</span></h2>
+    <div class="picker" id="effort-picker">
+      <div class="picker-row">
+        <button type="button" id="effort-btn" class="select-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="sel-main">
+            <span class="sel-name" id="effort-btn-name"></span>
+            <span class="sel-sub" id="effort-btn-sub"></span>
+          </span>
+          <span class="chev">▾</span>
+        </button>
+      </div>
+      <ul id="effort-menu" class="select-menu hidden" role="listbox"></ul>
+    </div>
+
+    <button id="btn-extract" class="primary" type="button" disabled data-i18n="btn.extract">✨ استخراج النص</button>
+    <p class="hint center" id="shortcut-hint" data-i18n="hint.shortcut">اختصار: Ctrl+Enter</p>
     <p id="submit-error" class="error hidden"></p>
   </section>
 
   <!-- ===== Progress panel ===== -->
   <section class="card hidden" id="panel-progress">
-    <h2>Working… <span class="ar">جارٍ المعالجة</span></h2>
+    <h2 data-i18n="progress.title">جارٍ المعالجة…</h2>
     <div class="progress-row">
       <div class="bar"><div class="bar-fill" id="bar-overall"></div></div>
       <span id="progress-pct">0%</span>
     </div>
-    <p id="stage-text" class="stage"></p>
+    <div class="progress-meta">
+      <p id="stage-text" class="stage"></p>
+      <span id="elapsed" class="elapsed hidden"></span>
+    </div>
     <div class="progress-row hidden" id="stage-bar-row">
       <div class="bar thin"><div class="bar-fill alt" id="bar-stage"></div></div>
     </div>
     <div id="live-box" class="live hidden">
-      <div class="live-label">Live output <span class="ar">النص المباشر</span> <span class="blink">▌</span></div>
+      <div class="live-label"><span data-i18n="progress.live">النص المباشر</span> <span class="blink">▌</span></div>
       <pre id="live-text" dir="auto"></pre>
     </div>
-    <button id="btn-cancel" class="ghost">✖ Cancel — إلغاء</button>
+    <button id="btn-cancel" class="ghost" type="button" data-i18n="btn.cancel">✖ إلغاء</button>
   </section>
 
   <!-- ===== Results panel ===== -->
   <section class="card hidden" id="panel-results">
     <div class="results-head">
-      <h2>Results <span class="ar">النتائج</span></h2>
-      <div>
-        <button id="btn-copy-all" class="ghost">⧉ Copy all</button>
-        <button id="btn-new-job" class="primary small">＋ New extraction</button>
+      <h2 data-i18n="results.title">النتائج</h2>
+      <div class="btn-row">
+        <button id="btn-copy-all" class="ghost" type="button" data-i18n="btn.copyall">⧉ نسخ الكل</button>
+        <button id="btn-dl-all" class="ghost" type="button" data-i18n="btn.dlall">⬇ تنزيل الكل (.txt)</button>
+        <button id="btn-new-job" class="primary small" type="button" data-i18n="btn.newjob">＋ استخراج جديد</button>
       </div>
     </div>
     <div id="results-list"></div>
@@ -86,16 +126,16 @@
   <!-- ===== History ===== -->
   <section class="card" id="panel-history">
     <div class="results-head">
-      <h2>History <span class="ar">السجل</span></h2>
-      <button id="btn-refresh-history" class="ghost">⟳ Refresh</button>
+      <h2 data-i18n="history.title">السجل</h2>
+      <button id="btn-refresh-history" class="ghost" type="button" data-i18n="btn.refresh">⟳ تحديث</button>
     </div>
-    <p class="hint">History is stored per browser (no account needed) on the server.</p>
-    <div id="history-list"><p class="hint">Loading…</p></div>
+    <p class="hint" data-i18n="history.hint">يُحفظ السجل لهذا المتصفح على الخادم — دون أي حساب.</p>
+    <div id="history-list"><p class="hint" data-i18n="history.loading">جارٍ التحميل…</p></div>
   </section>
 </main>
 
-<footer>
-  Runs entirely on the host computer — models: QARI-OCR v0.3 · Arabic-English Handwritten OCR v3 · EasyOCR.
+<footer data-i18n="footer">
+  يعمل بالكامل على جهاز المضيف — النماذج: QARI-OCR v0.3 · Arabic-English Handwritten OCR v3 · EasyOCR.
 </footer>
 
 <script src="app.js"></script>

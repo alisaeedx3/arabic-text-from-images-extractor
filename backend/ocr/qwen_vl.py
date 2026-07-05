@@ -183,6 +183,7 @@ class QariOCR(QwenVLOCR):
     description_ar = "الأفضل للنصوص المطبوعة: كتب ومستندات ولقطات شاشة، مع الحفاظ على التشكيل."
     tags = ["printed", "diacritics", "arabic"]
     size_note = "2B params · ~4.4 GB download"
+    size_note_ar = "‏2 مليار مُعامل · تنزيل ~4.4 جيجابايت"
     repo_id = "NAMAA-Space/Qari-OCR-v0.3-VL-2B-Instruct"
     arch = "qwen2_vl"
     approx_bytes = 4_400_000_000
@@ -209,6 +210,7 @@ class HandwrittenOCR(QwenVLOCR):
     description_ar = "الأفضل لخط اليد: ملاحظات ورسائل ومخطوطات بالعربية والإنجليزية."
     tags = ["handwritten", "arabic", "english"]
     size_note = "3B params · ~7.5 GB download (runs 4-bit)"
+    size_note_ar = "‏3 مليارات مُعامل · تنزيل ~7.5 جيجابايت (يعمل مضغوطًا 4-بت)"
     repo_id = "sherif1313/Arabic-English-handwritten-OCR-v3"
     arch = "qwen2_5_vl"
     quantize_4bit = True

@@ -35,6 +35,43 @@ log = logging.getLogger("ocr.app")
 _CLIENT_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,120}$")
 
+# PDF pages are rendered so their long side is about this many pixels — plenty
+# for the OCR models (they downscale per effort level anyway).
+_PDF_RENDER_LONG_SIDE = 2300
+
+
+def _pdf_pages(raw: bytes, filename: str, max_pages: int):
+    """Render a PDF's pages to PIL images. Raises HTTPException on bad/oversized PDFs."""
+    try:
+        import pypdfium2 as pdfium
+    except ImportError:
+        raise HTTPException(400, "PDF support is not installed on this server "
+                                 "(pip install pypdfium2)")
+    try:
+        doc = pdfium.PdfDocument(raw)
+    except Exception:
+        raise HTTPException(400, f"'{filename}' is not a readable PDF")
+    try:
+        n = len(doc)
+        if n == 0:
+            raise HTTPException(400, f"'{filename}' has no pages")
+        if n > max_pages:
+            raise HTTPException(
+                400, f"'{filename}' has {n} pages — max {config.MAX_FILES_PER_JOB} "
+                     "images/pages per job. Split the PDF and try again.")
+        pages = []
+        for i in range(n):
+            page = doc[i]
+            w, h = page.get_size()  # points (1/72")
+            scale = max(1.0, min(4.0, _PDF_RENDER_LONG_SIDE / max(w, h)))
+            bitmap = page.render(scale=scale)
+            pages.append(bitmap.to_pil())
+            bitmap.close()
+            page.close()
+        return pages
+    finally:
+        doc.close()
+
 
 def _lan_ip() -> str | None:
     import socket
@@ -89,7 +126,11 @@ def health():
 
 @app.get("/api/models")
 def list_models():
-    return {"models": ocr.models_info(), "efforts": list(ocr.EFFORTS)}
+    return {
+        "models": ocr.models_info(),
+        "efforts": list(ocr.EFFORTS),
+        "limits": {"max_files": config.MAX_FILES_PER_JOB, "max_file_mb": config.MAX_FILE_MB},
+    }
 
 
 @app.post("/api/jobs")
@@ -113,11 +154,49 @@ async def create_job(
     job_dir.mkdir(parents=True, exist_ok=True)
 
     images = []
+
+    def _add(img: Image.Image, original: str, raw: bytes | None):
+        """Store one image (raw bytes if given, else re-encoded PNG) + thumbnail."""
+        if len(images) >= config.MAX_FILES_PER_JOB:
+            raise HTTPException(
+                400, f"Too many images/pages in total (max {config.MAX_FILES_PER_JOB})")
+        i = len(images)
+        if raw is not None:
+            fmt = (img.format or "PNG").upper()
+            ext = _EXT_BY_FORMAT.get(fmt, "." + re.sub(r"[^a-z0-9]", "", fmt.lower())[:6])
+            stored = f"{i:02d}_{uuid.uuid4().hex[:8]}{ext}"
+            (job_dir / stored).write_bytes(raw)
+        else:
+            stored = f"{i:02d}_{uuid.uuid4().hex[:8]}.png"
+            img.save(job_dir / stored, "PNG")
+
+        thumb_name = f"{i:02d}_{uuid.uuid4().hex[:8]}_t.jpg"
+        thumb = ImageOps.exif_transpose(img).convert("RGB")
+        thumb.thumbnail((config.THUMB_MAX_PX, config.THUMB_MAX_PX))
+        thumb.save(job_dir / thumb_name, "JPEG", quality=80)
+
+        images.append({
+            "original": original[:200],
+            "stored": stored,
+            "thumb": thumb_name,
+            "path": str(job_dir / stored),
+        })
+
     try:
-        for i, f in enumerate(files):
+        for f in files:
             raw = await f.read()
             if len(raw) > config.MAX_FILE_MB * 1024 * 1024:
                 raise HTTPException(400, f"'{f.filename}' exceeds {config.MAX_FILE_MB} MB")
+            name = Path(f.filename or "file").name
+
+            if raw[:5] == b"%PDF-":
+                remaining = config.MAX_FILES_PER_JOB - len(images)
+                pages = _pdf_pages(raw, name, remaining)
+                for pno, page_img in enumerate(pages, start=1):
+                    label = name if len(pages) == 1 else f"{name} — page {pno}"
+                    _add(page_img, label, raw=None)
+                continue
+
             # Validate by content, not extension — accept anything Pillow decodes
             # (covers .jfif, .heic, .avif and other renamed/unusual files).
             try:
@@ -126,24 +205,8 @@ async def create_job(
             except Exception:
                 raise HTTPException(
                     400, f"'{f.filename}' is not a readable image "
-                         "(supported: JPEG/JFIF, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF…)")
-            fmt = (img.format or "PNG").upper()
-            ext = _EXT_BY_FORMAT.get(fmt, "." + re.sub(r"[^a-z0-9]", "", fmt.lower())[:6])
-
-            stored = f"{i:02d}_{uuid.uuid4().hex[:8]}{ext}"
-            (job_dir / stored).write_bytes(raw)
-
-            thumb_name = f"{i:02d}_{uuid.uuid4().hex[:8]}_t.jpg"
-            thumb = ImageOps.exif_transpose(img).convert("RGB")
-            thumb.thumbnail((config.THUMB_MAX_PX, config.THUMB_MAX_PX))
-            thumb.save(job_dir / thumb_name, "JPEG", quality=80)
-
-            images.append({
-                "original": Path(f.filename or stored).name[:200],
-                "stored": stored,
-                "thumb": thumb_name,
-                "path": str(job_dir / stored),
-            })
+                         "(supported: JPEG/JFIF, PNG, WEBP, HEIC, AVIF, BMP, TIFF, GIF, PDF…)")
+            _add(img, name, raw)
     except HTTPException:
         shutil.rmtree(job_dir, ignore_errors=True)
         raise
