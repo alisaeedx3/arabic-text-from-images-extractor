@@ -1,0 +1,22 @@
+# Web server
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+
+# Imaging (pillow-heif adds iPhone HEIC/HEIF decoding)
+pillow>=10.3
+pillow-heif>=1.0
+python-dotenv>=1.0
+
+# Database (SQL Server via ODBC Driver 18; sqlite fallback is stdlib)
+pyodbc>=5.1
+
+# Models — torch/torchvision are installed separately with the CUDA index
+# (see setup.bat): pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+transformers>=4.51,<5
+accelerate>=1.0
+qwen-vl-utils>=0.0.8
+huggingface_hub>=0.30
+safetensors>=0.4
+bitsandbytes>=0.45
+easyocr>=1.7.2

@@ -1,0 +1,20 @@
+# Secrets — real credentials live in .env (use .env.example as the template)
+.env
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Runtime data: uploaded user images, thumbnails, SQLite fallback DB
+data/
+
+# Logs & local test artifacts
+*.log
+test_image.png
+test_upload.*
+
+# Editors
+.vscode/
+.idea/
